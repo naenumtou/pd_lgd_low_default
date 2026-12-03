@@ -31,7 +31,7 @@ def plot_tpm_heatmap(
     ratings: list,
     title: str,
     cmap: str = "RdYlGn_r",
-    figsize: tuple = (9, 7)
+    figsize: tuple = (8, 7)
 ) -> plt.Figure:
 
     """
@@ -40,7 +40,8 @@ def plot_tpm_heatmap(
     Description:
         Shows each cell in percent with 2 decimals (e.g. 90.87%). The color scale is fixed
         from 0% (Green) to 100% (Red), so low probabilities including 0% are green and
-        the same color means the same probability across every TPM in the notebook.
+        the same color means the same probability across every TPM in the notebook. No
+        color bar is drawn because every cell is annotated.
         Rows are the rating at the start of the year and columns the rating at the end.
 
     Args:
@@ -48,7 +49,7 @@ def plot_tpm_heatmap(
         ratings (list)   : Rating labels in order.
         title (str)      : Chart title.
         cmap (str)       : Matplotlib colormap from low to high (Default: "RdYlGn_r").
-        figsize (tuple)  : Figure size in inches (Default: (9, 7)).
+        figsize (tuple)  : Figure size in inches (Default: (8, 7)).
 
     Returns:
         plt.Figure: Heatmap figure.
@@ -83,11 +84,7 @@ def plot_tpm_heatmap(
 
     ax.set_xlabel("Rating at end of year")
     ax.set_ylabel("Rating at start of year")
-    ax.set_title(title, loc = "left", fontsize = 12)
-
-    colorbar = fig.colorbar(image, ax = ax, fraction = 0.04, pad = 0.02)
-    colorbar.ax.yaxis.set_major_formatter(lambda value, _: f"{value:.0f}%")
-    colorbar.outline.set_visible(False)
+    ax.set_title(title, loc = "center", fontsize = 12)
 
     fig.tight_layout()
 

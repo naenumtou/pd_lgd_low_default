@@ -1,5 +1,3 @@
-import pickle
-
 import numpy as np
 import pandas as pd
 
@@ -125,27 +123,3 @@ def save_matrix_parquet(
     frame = pd.DataFrame(matrix, index = ratings, columns = ratings)
     frame.index.name = "Rating"
     frame.reset_index().to_parquet(path, engine = "pyarrow", index = False)
-
-
-def save_pickle(
-    obj: object,
-    path: str
-) -> None:
-
-    """
-    Save any python object as a pickle file.
-
-    Description:
-        Used for model objects that are reused by other notebooks, such as the prior
-        weights M* and the dictionary of final TPMs.
-
-    Args:
-        obj (object) : Object to save.
-        path (str)   : Output path ending with .pkl.
-
-    Returns:
-        None: The file is written to disk.
-    """
-
-    with open(path, "wb") as file:
-        pickle.dump(obj, file)
