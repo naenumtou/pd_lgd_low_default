@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 from scipy.linalg import expm, logm
 from scipy.special import gammaln
 
@@ -13,16 +14,17 @@ def marginal_log_likelihood(
     Compute the log marginal likelihood of the prior weight M for one rating row.
 
     Description:
-        Implements equation (6.2) of the paper with beta set equal to alpha, i.e. the
         Dirichlet-multinomial marginal likelihood of the observed counts n_i given the
-        prior probabilities alpha_i and the prior weight M. The term log(N! / prod(n!))
-        does not depend on M and is dropped, because only the location of the maximum
-        over M matters.
+        prior probabilities alpha_i and the prior weight M:
+        log L(M) = sum_j [lgamma(n_ij + M * alpha_ij) - lgamma(M * alpha_ij)]
+                   + lgamma(M) - lgamma(N_i + M).
+        The multinomial coefficient does not depend on M and is dropped, because only the
+        location of the maximum over M matters.
 
     Args:
-        m_value (float)      : Candidate prior weight M (greater than or equal to 0).
+        m_value (float)      : Candidate prior weight M (Greater than or equal to 0).
         n_i (np.ndarray)     : Observed transition counts from rating i, shape (8,).
-        alpha_i (np.ndarray) : Prior probabilities of row i from the S&P TPM, shape (8,).
+        alpha_i (np.ndarray) : Prior probabilities of row i, shape (8,).
 
     Returns:
         float: Log marginal likelihood up to an additive constant. Higher is better.
@@ -47,12 +49,12 @@ def find_optimal_m(
     Find the integer M* that maximises the marginal likelihood for one rating row.
 
     Description:
-        Searches an integer grid (dense up to 500, log-spaced above) for the M that
-        maximises equation (6.2). When prev_default_prob is given, candidates whose
-        posterior P(Default) does not exceed that of the better rating are excluded,
-        which enforces the strict ordering constraint of the paper. When the data agree
-        with the prior, the likelihood keeps rising towards M = infinity, so a very large
-        M* only means that the prior is fully trusted and its exact value is not identified.
+        Searches an integer grid (Dense up to 500, log-spaced above) for the M that
+        maximises the marginal likelihood. When prev_default_prob is given, candidates whose
+        posterior P(Default) does not exceed that of the better rating are excluded, which
+        enforces strict ordering of default probabilities. When the data agree with the
+        prior, the likelihood keeps rising towards M = infinity, so a very large M* only
+        means that the prior is fully trusted and its exact value is not identified.
 
     Args:
         n_i (np.ndarray)          : Observed transition counts from rating i, shape (8,).
@@ -72,7 +74,7 @@ def find_optimal_m(
     total = n_i.sum()
     m_eff = np.maximum(grid.astype(float), 1e-9)
     a_ij = np.maximum(alpha_i[None, :] * m_eff[:, None], 1e-12)
-    log_l = (gammaln(n_i[None, :] + a_ij) - gammaln(a_ij)).sum(axis=1)
+    log_l = (gammaln(n_i[None, :] + a_ij) - gammaln(a_ij)).sum(axis = 1)
     log_l = log_l + gammaln(m_eff) - gammaln(total + m_eff)
 
     # Strict ordering constraint on the posterior default probability
@@ -93,13 +95,14 @@ def find_all_optimal_m(
     Find M* for every rating row by sequential constrained optimisation.
 
     Description:
-        Solves rows from AAA down to CCC/C. The posterior P(Default) of each solved row is
-        passed to the next row as a lower bound, so the default probabilities strictly
-        increase as the rating worsens. The Default row is absorbing and receives M = 0.
+        Solves rows from the best rating down to the worst non-default rating. The
+        posterior P(Default) of each solved row is passed to the next row as a lower bound,
+        so default probabilities strictly increase as the rating worsens. The Default row is
+        absorbing and receives M = 0.
 
     Args:
         sample_counts (np.ndarray) : Observed transition counts, shape (8, 8).
-        prior_tpm (np.ndarray)     : Prior TPM such as S&P Global in decimals, shape (8, 8).
+        prior_tpm (np.ndarray)     : Prior TPM in decimals, shape (8, 8).
         m_max (int)                : Upper bound of the search grid (Default: 1,000,000,000).
 
     Returns:
@@ -120,6 +123,44 @@ def find_all_optimal_m(
     return optimal_m
 
 
+def summarise_optimal_m(
+    sample_counts: np.ndarray,
+    prior_tpm: np.ndarray,
+    optimal_m: np.ndarray,
+    ratings: list
+) -> pd.DataFrame:
+
+    """
+    Summarise M*, sample size, prior weight share and posterior default probability.
+
+    Description:
+        Shows for each non-default rating the number of observations N, the prior weight
+        M*, the share of the posterior that comes from the prior, M* / (M* + N), and the
+        resulting posterior P(Default).
+
+    Args:
+        sample_counts (np.ndarray) : Observed transition counts, shape (8, 8).
+        prior_tpm (np.ndarray)     : Prior TPM in decimals, shape (8, 8).
+        optimal_m (np.ndarray)     : Prior weights M* per row, shape (8,).
+        ratings (list)             : Rating labels in order.
+
+    Returns:
+        pd.DataFrame: One row per non-default rating with columns "n_obs", "m_star",
+        "prior_weight_pct" and "posterior_pd_pct".
+    """
+
+    totals = sample_counts[:-1].sum(axis = 1)
+    m_live = optimal_m[:-1]
+    posterior_pd = (prior_tpm[:-1, -1] * m_live + sample_counts[:-1, -1]) / (m_live + totals)
+
+    return pd.DataFrame({
+        "n_obs": totals.astype(int),
+        "m_star": m_live.astype(np.int64),
+        "prior_weight_pct": np.round(m_live / (m_live + totals) * 100, 2),
+        "posterior_pd_pct": np.round(posterior_pd * 100, 4)
+    }, index = pd.Index(ratings[:-1], name = "from_rating"))
+
+
 def compute_posterior_tpm(
     sample_counts: np.ndarray,
     prior_tpm: np.ndarray,
@@ -130,10 +171,9 @@ def compute_posterior_tpm(
     Compute the posterior TPM as the expected value of the Dirichlet posterior.
 
     Description:
-        Applies equation (5) of the paper row by row:
-        pi(i, j) = (alpha(i, j) * M_i + n(i, j)) / (M_i + N_i).
-        M_i controls the weight of the prior against the sample. The Default row is set
-        to the absorbing state.
+        Applies pi(i, j) = (alpha(i, j) * M_i + n(i, j)) / (M_i + N_i) row by row, which is a
+        weighted average of the prior and the observed proportions with weight
+        M_i / (M_i + N_i) on the prior. The Default row is set to the absorbing state.
 
     Args:
         sample_counts (np.ndarray) : Observed transition counts, shape (8, 8).
@@ -144,10 +184,10 @@ def compute_posterior_tpm(
         np.ndarray: Posterior TPM, shape (8, 8).
     """
 
-    posterior = np.zeros_like(prior_tpm, dtype=float)
+    posterior = np.zeros_like(prior_tpm, dtype = float)
     m_live = optimal_m[:-1, None]
     n_live = sample_counts[:-1]
-    totals = n_live.sum(axis=1, keepdims=True)
+    totals = n_live.sum(axis = 1, keepdims = True)
     posterior[:-1] = (prior_tpm[:-1] * m_live + n_live) / (m_live + totals)
 
     # Default is an absorbing state
@@ -164,9 +204,9 @@ def tpm_to_generator(
     Convert a TPM into its generator matrix.
 
     Description:
-        Implements equation (7.2) of the paper, Q(h) = ln(P(h)) / h, using the matrix
-        logarithm. The result is an exact generator only if all off-diagonal entries are
-        non-negative, which fails whenever the TPM contains zero probabilities.
+        Computes Q = ln(P) / h with the matrix logarithm. The result is an exact generator
+        only if all off-diagonal entries are non-negative, which fails whenever the TPM
+        contains zero probabilities.
 
     Args:
         tpm (np.ndarray) : Transition probability matrix over horizon h, shape (8, 8).
@@ -188,8 +228,8 @@ def generator_to_tpm(
     Convert a generator matrix into a TPM over horizon h.
 
     Description:
-        Implements equation (7.1) of the paper, P(h) = exp(h * Q), using the matrix
-        exponential. An exact generator guarantees a proper Markov transition matrix.
+        Computes P = exp(h * Q) with the matrix exponential. An exact generator guarantees a
+        proper Markov transition matrix.
 
     Args:
         generator (np.ndarray) : Generator matrix Q, shape (8, 8).
@@ -222,8 +262,8 @@ def is_exact_generator(
         bool: True when the matrix satisfies both conditions.
     """
 
-    off_diagonal = generator[~np.eye(generator.shape[0], dtype=bool)]
-    return bool(np.all(off_diagonal >= -tol) and np.all(np.abs(generator.sum(axis=1)) <= tol))
+    off_diagonal = generator[~np.eye(generator.shape[0], dtype = bool)]
+    return bool(np.all(off_diagonal >= -tol) and np.all(np.abs(generator.sum(axis = 1)) <= tol))
 
 
 def diagonal_adjustment(
@@ -231,14 +271,12 @@ def diagonal_adjustment(
 ) -> np.ndarray:
 
     """
-    Adjust a generator with equations (8.1) and (8.2) of the paper.
+    Adjust a generator to an exact generator through the diagonal.
 
     Description:
-        Negative off-diagonal entries are set to zero, other off-diagonal entries are
-        kept, and each diagonal entry is set to the negative sum of its off-diagonal
-        entries so that every row sums to zero. The paper labels these formulas Diagonal
-        Adjustment, but the numbers printed in Tables 9 and 10 are the output of this
-        function.
+        Negative off-diagonal entries are set to zero, other off-diagonal entries are kept,
+        and each diagonal entry is reset to the negative sum of its off-diagonal entries so
+        that every row sums to zero. The whole correction is absorbed by the diagonal.
 
     Args:
         generator (np.ndarray) : Raw generator matrix, shape (8, 8).
@@ -249,7 +287,7 @@ def diagonal_adjustment(
 
     adjusted = np.maximum(generator, 0.0)
     np.fill_diagonal(adjusted, 0.0)
-    np.fill_diagonal(adjusted, -adjusted.sum(axis=1))
+    np.fill_diagonal(adjusted, -adjusted.sum(axis = 1))
     return adjusted
 
 
@@ -258,14 +296,13 @@ def weighted_adjustment(
 ) -> np.ndarray:
 
     """
-    Adjust a generator with equations (9.1) and (9.2) of the paper.
+    Adjust a generator to an exact generator by weighting the correction across the row.
 
     Description:
-        Negative off-diagonal entries are set to zero giving q*, then every entry is
-        reduced by |q*(i, j)| * sum_s q*(i, s) / sum_s |q*(i, s)|. The correction is shared
-        by the diagonal and the positive off-diagonal entries in proportion to their size.
-        Rows with no mass (Default) are left unchanged. The numbers printed in Tables 7
-        and 8 are the output of this function, which is the headline result of the paper.
+        Negative off-diagonal entries are set to zero giving q*, then every entry is reduced
+        by |q*(i, j)| * sum_s q*(i, s) / sum_s |q*(i, s)|. The correction is shared by the
+        diagonal and the positive off-diagonal entries in proportion to their size. Rows with
+        no mass (Default) are left unchanged.
 
     Args:
         generator (np.ndarray) : Raw generator matrix, shape (8, 8).
@@ -275,11 +312,11 @@ def weighted_adjustment(
     """
 
     q_star = generator.copy()
-    off_diagonal = ~np.eye(generator.shape[0], dtype=bool)
+    off_diagonal = ~np.eye(generator.shape[0], dtype = bool)
     q_star[off_diagonal & (q_star < 0)] = 0.0
 
-    numerator = q_star.sum(axis=1, keepdims=True)
-    denominator = np.abs(q_star).sum(axis=1, keepdims=True)
+    numerator = q_star.sum(axis = 1, keepdims = True)
+    denominator = np.abs(q_star).sum(axis = 1, keepdims = True)
     denominator[denominator == 0] = 1.0
     return q_star - np.abs(q_star) * numerator / denominator
 
@@ -292,29 +329,49 @@ def check_tpm_properties(
     Check the theoretical properties required of a credit-rating TPM.
 
     Description:
-        Uses the criteria of the paper on rows AAA to CCC/C: every entry is positive
-        (proper Markov), rows sum to one, the diagonal is the strictly largest entry of its
-        row, and P(Default) strictly increases as the rating worsens (strict ordering).
+        Uses the non-default rows: every entry is positive (Proper Markov), rows sum to one,
+        the diagonal is the strictly largest entry of its row, and P(Default) strictly
+        increases as the rating worsens (Strict ordering).
 
     Args:
         tpm (np.ndarray) : Transition probability matrix, shape (8, 8).
 
     Returns:
         dict: {
-            "all_positive"     : bool — all entries of rows AAA to CCC/C are positive,
+            "all_positive"     : bool — all entries of the non-default rows are positive,
             "row_sums_one"     : bool — every row sums to one,
-            "diagonal_largest" : bool — diagonal is the strictly largest entry in each live row,
-            "strict_ordering"  : bool — P(Default) strictly increases from AAA to CCC/C
+            "diagonal_largest" : bool — diagonal is the strictly largest entry in each non-default row,
+            "strict_ordering"  : bool — P(Default) strictly increases as the rating worsens
         }
     """
 
     live = tpm[:-1]
     diagonal = np.diag(tpm)[:-1]
-    off_max = np.where(np.eye(tpm.shape[0], dtype=bool)[:-1], -np.inf, live).max(axis=1)
+    off_max = np.where(np.eye(tpm.shape[0], dtype = bool)[:-1], -np.inf, live).max(axis = 1)
 
     return {
         "all_positive": bool(np.all(live > 0)),
-        "row_sums_one": bool(np.allclose(tpm.sum(axis=1), 1.0, atol=1e-8)),
+        "row_sums_one": bool(np.allclose(tpm.sum(axis = 1), 1.0, atol = 1e-8)),
         "diagonal_largest": bool(np.all(diagonal > off_max)),
         "strict_ordering": bool(np.all(np.diff(live[:, -1]) > 0))
     }
+
+
+def compare_tpm_properties(
+    tpms: dict
+) -> pd.DataFrame:
+
+    """
+    Tabulate the theoretical property checks of several TPMs.
+
+    Description:
+        Runs check_tpm_properties on every TPM and puts the results side by side.
+
+    Args:
+        tpms (dict) : Mapping from a label to a TPM, shape (8, 8) each.
+
+    Returns:
+        pd.DataFrame: One column per TPM and one row per property.
+    """
+
+    return pd.DataFrame({name: check_tpm_properties(tpm) for name, tpm in tpms.items()})

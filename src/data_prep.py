@@ -19,9 +19,9 @@ def load_rating_data(
         files must share the same rating labels in the same order.
 
     Args:
-        raw_dir (str)     : Folder that holds the raw csv files.
-        prior_file (str)  : File name of the prior TPM in percent (Default: "sp_rating.csv").
-        count_file (str)  : File name of the transition counts (Default: "tris_count.csv").
+        raw_dir (str)    : Folder that holds the raw csv files.
+        prior_file (str) : File name of the prior TPM in percent (Default: "sp_rating.csv").
+        count_file (str) : File name of the transition counts (Default: "tris_count.csv").
 
     Returns:
         dict: {
@@ -31,8 +31,8 @@ def load_rating_data(
         }
     """
 
-    prior_pct = pd.read_csv(f"{raw_dir}/{prior_file}", index_col=0)
-    counts_df = pd.read_csv(f"{raw_dir}/{count_file}", index_col=0)
+    prior_pct = pd.read_csv(f"{raw_dir}/{prior_file}", index_col = 0)
+    counts_df = pd.read_csv(f"{raw_dir}/{count_file}", index_col = 0)
 
     # Rating labels must agree between the two sources
     if list(prior_pct.index) != list(counts_df.index):
@@ -40,8 +40,8 @@ def load_rating_data(
 
     return {
         "ratings": list(prior_pct.index),
-        "prior_tpm": prior_pct.to_numpy(dtype=float) / 100.0,
-        "counts": counts_df.to_numpy(dtype=float)
+        "prior_tpm": prior_pct.to_numpy(dtype = float) / 100.0,
+        "counts": counts_df.to_numpy(dtype = float)
     }
 
 
@@ -66,9 +66,9 @@ def summarise_input_data(
     """
 
     return pd.DataFrame({
-        "n_obs": counts.sum(axis=1).astype(int),
+        "n_obs": counts.sum(axis = 1).astype(int),
         "n_default": counts[:, -1].astype(int)
-    }, index=pd.Index(ratings, name="from_rating"))
+    }, index = pd.Index(ratings, name = "from_rating"))
 
 
 def matrix_to_dataframe(
@@ -95,7 +95,7 @@ def matrix_to_dataframe(
         pd.DataFrame: Labelled matrix.
     """
 
-    frame = pd.DataFrame(matrix * scale, index=ratings, columns=ratings)
+    frame = pd.DataFrame(matrix * scale, index = ratings, columns = ratings)
     frame.index.name = "from_rating"
     return frame.round(decimals)
 
@@ -122,9 +122,9 @@ def save_matrix_parquet(
         None: The file is written to disk.
     """
 
-    frame = pd.DataFrame(matrix, index=ratings, columns=ratings)
+    frame = pd.DataFrame(matrix, index = ratings, columns = ratings)
     frame.index.name = "from_rating"
-    frame.reset_index().to_parquet(path, engine="pyarrow", index=False)
+    frame.reset_index().to_parquet(path, engine = "pyarrow", index = False)
 
 
 def save_pickle(
