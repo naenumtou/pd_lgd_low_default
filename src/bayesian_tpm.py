@@ -156,9 +156,9 @@ def summarise_optimal_m(
     return pd.DataFrame({
         "n_obs": totals.astype(int),
         "m_star": m_live.astype(np.int64),
-        "prior_weight_pct": np.round(m_live / (m_live + totals) * 100, 2),
+        "prior_weight_pct": np.round(m_live / (m_live + totals) * 100, 4),
         "posterior_pd_pct": np.round(posterior_pd * 100, 4)
-    }, index = pd.Index(ratings[:-1], name = "from_rating"))
+    }, index = pd.Index(ratings[:-1], name = "Rating"))
 
 
 def compute_posterior_tpm(

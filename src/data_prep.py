@@ -68,7 +68,7 @@ def summarise_input_data(
     return pd.DataFrame({
         "n_obs": counts.sum(axis = 1).astype(int),
         "n_default": counts[:, -1].astype(int)
-    }, index = pd.Index(ratings, name = "from_rating"))
+    }, index = pd.Index(ratings, name = "Rating"))
 
 
 def matrix_to_dataframe(
@@ -96,7 +96,7 @@ def matrix_to_dataframe(
     """
 
     frame = pd.DataFrame(matrix * scale, index = ratings, columns = ratings)
-    frame.index.name = "from_rating"
+    frame.index.name = "Rating"
     return frame.round(decimals)
 
 
@@ -123,7 +123,7 @@ def save_matrix_parquet(
     """
 
     frame = pd.DataFrame(matrix, index = ratings, columns = ratings)
-    frame.index.name = "from_rating"
+    frame.index.name = "Rating"
     frame.reset_index().to_parquet(path, engine = "pyarrow", index = False)
 
 
