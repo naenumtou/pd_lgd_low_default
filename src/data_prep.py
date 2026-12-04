@@ -198,3 +198,70 @@ def save_pickle(
 
     with open(path, "wb") as file:
         pickle.dump(obj, file)
+
+
+def load_matrix_parquet(
+    path: str
+) -> dict:
+
+    """
+    Load a rating matrix saved with save_matrix_parquet.
+
+    Description:
+        Reads the parquet file and splits it into the rating labels and the matrix values.
+
+    Args:
+        path (str) : Path of the parquet file.
+
+    Returns:
+        dict: {
+            "ratings" : list       — rating labels in order,
+            "matrix"  : np.ndarray — matrix values, shape (8, 8)
+        }
+    """
+
+    frame = pd.read_parquet(path, engine = "pyarrow").set_index("Rating")
+    return {"ratings": list(frame.index), "matrix": frame.to_numpy(dtype = float)}
+
+
+def load_pickle(
+    path: str
+) -> object:
+
+    """
+    Load any python object from a pickle file.
+
+    Description:
+        Used for model objects saved by earlier notebooks.
+
+    Args:
+        path (str) : Path of the pickle file.
+
+    Returns:
+        object: The loaded object.
+    """
+
+    with open(path, "rb") as file:
+        return pickle.load(file)
+
+
+def to_percent(
+    frame: pd.DataFrame,
+    decimals: int = 4
+) -> pd.DataFrame:
+
+    """
+    Express a table of probabilities in percent.
+
+    Description:
+        Multiplies every value by 100 and rounds for display.
+
+    Args:
+        frame (pd.DataFrame) : Table of probabilities in decimals.
+        decimals (int)       : Number of decimals (Default: 4).
+
+    Returns:
+        pd.DataFrame: Table in percent.
+    """
+
+    return (frame * 100).round(decimals)

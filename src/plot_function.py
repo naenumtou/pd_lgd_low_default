@@ -289,3 +289,52 @@ def plot_backtest(
     fig.tight_layout()
     plt.close(fig)
     return fig
+
+
+def plot_lifetime_pd(
+    pit: pd.DataFrame,
+    ttc: pd.DataFrame,
+    n_cols: int = 4
+) -> plt.Figure:
+
+    """
+    Plot the cumulative lifetime PD of each rating, PiT against TTC.
+
+    Description:
+        One panel per starting rating with the PiT curve as a solid line and the TTC curve as
+        a dashed gray line. Each panel has its own y-axis because PDs differ by orders of
+        magnitude across ratings.
+
+    Args:
+        pit (pd.DataFrame) : Cumulative PiT PD, one row per rating and one column per year.
+        ttc (pd.DataFrame) : Cumulative TTC PD with the same shape.
+        n_cols (int)       : Number of panels per row (Default: 4).
+
+    Returns:
+        plt.Figure: Small multiples, one panel per rating.
+    """
+
+    ratings = list(pit.index)
+    n_rows = int(np.ceil(len(ratings) / n_cols))
+    fig, axs = plt.subplots(n_rows, n_cols, figsize = (4.5 * n_cols, 3.4 * n_rows), sharex = True, squeeze = False)
+    axs = axs.ravel()
+    years = pit.columns.to_numpy()
+
+    for ax, rating in zip(axs, ratings):
+        ax.plot(years, ttc.loc[rating] * 100, color = "#7f7f7f", linewidth = 2, linestyle = "--", label = "TTC")
+        ax.plot(years, pit.loc[rating] * 100, color = "#1f77b4", linewidth = 2, label = "PiT")
+        ax.set_title(rating, loc = "center", fontsize = 11)
+        ax.yaxis.set_major_formatter(lambda value, _: f"{value:.2f}%")
+        ax.spines[["top", "right"]].set_visible(False)
+
+    # Hide unused panels
+    for ax in axs[len(ratings):]:
+        ax.set_visible(False)
+
+    axs[0].legend(loc = "upper left", frameon = False)
+    fig.supxlabel("Year")
+    fig.supylabel("Cumulative PD")
+    fig.suptitle("Lifetime PD term structure", fontsize = 12)
+    fig.tight_layout(rect = (0.02, 0, 1, 1))  # Leave room for the shared y-axis label
+    plt.close(fig)
+    return fig
