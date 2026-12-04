@@ -63,8 +63,9 @@ pd_lgd_low_default/
 ```
 
 ## Project Details
-### 1. Unbias Model
-#### 1.1 Input Data
+### 1. PD Model
+#### 1.1 Unbias Model
+##### 1.1.1 Input Data
 **Prior and Sample:** The S&P Global one-year TPM is used as the prior. The sample is the TRIS rating transition counts of 626 observations across 8 states (AAA, AA, A, BBB, BB, B, CCC/C and Default). The sample is concentrated in A and BBB, while BB, B and CCC/C have only 13, 2 and 1 observations, so the cohort method alone would produce unstable and non-monotonic default rates.
 
 <div align="center">
@@ -80,7 +81,7 @@ pd_lgd_low_default/
 <img width="790" height="690" alt="S&P Global prior TPM" src="images/tpm_sp_prior.png" />
 </p>
 
-#### 1.2 Empirical Bayes Prior Weight
+##### 1.1.2 Empirical Bayes Prior Weight
 **Dirichlet-Multinomial Model:** Each row $i$ of the TPM is modelled as a multinomial distribution with a Dirichlet prior centred on the S&P row $\alpha_i$. The prior weight $M_i$ acts as a number of pseudo-observations drawn from S&P. It is chosen to maximise the marginal likelihood of the observed counts $n_{ij}$, with $N_i = \sum_j n_{ij}$:
 
 ```math
@@ -105,14 +106,14 @@ Rows are solved sequentially from AAA downwards under the constraint that the po
 
 > Note: When the local data agree with the prior, the marginal likelihood keeps rising with $M$ and the exact value of $M^{\ast}$ is not identified. It is reported as $M^{\ast} \to \infty$, meaning the posterior equals the prior.
 
-#### 1.3 Posterior TPM
+##### 1.1.3 Posterior TPM
 **Posterior Mean:** The posterior mean of the Dirichlet is a weighted average of the S&P row and the observed proportions, with weight $M^{\ast}_i / (M^{\ast}_i + N_i)$ on the prior:
 
 ```math
 \pi^{\ast}_{ij} = \frac{M^{\ast}_i \, \alpha_{ij} + n_{ij}}{M^{\ast}_i + N_i} = \frac{M^{\ast}_i}{M^{\ast}_i + N_i} \, \alpha_{ij} + \frac{N_i}{M^{\ast}_i + N_i} \, \frac{n_{ij}}{N_i}
 ```
 
-#### 1.4 Generator Matrix Adjustment
+##### 1.1.4 Generator Matrix Adjustment
 **Embedding Problem:** A one-year TPM $P$ and its generator matrix $Q$ are linked by $Q = \ln(P)$ and $P = \exp(Q)$. $Q$ is an exact generator when $q_{ij} \ge 0$ for $i \ne j$ and $\sum_j q_{ij} = 0$. The posterior still contains zero cells, so its generator has negative off-diagonal entries and does not describe a valid Markov process. Two adjustments restore an exact generator, both starting from $q^{\ast}_{ij} = \max(q_{ij}, 0)$ for $i \ne j$.
 
 **Weighted Adjustment** spreads the correction over all non-zero entries in proportion to their size:
@@ -127,17 +128,17 @@ q^{WA}_{ij} = q^{\ast}_{ij} - \lvert q^{\ast}_{ij} \rvert \, \frac{\sum_s q^{\as
 q^{DA}_{ij} = q^{\ast}_{ij} \quad (i \ne j), \qquad q^{DA}_{ii} = -\sum_{s \ne i} q^{\ast}_{is}
 ```
 
-#### 1.5 Final TPM
+##### 1.1.5 Final TPM
 **Unbias TPM:** The final TPM is $P = \exp(Q)$ from the adjusted generator. Every entry of the non-default rows becomes positive, so multi-step paths such as AAA to Default within one year receive a small probability. Both final TPMs satisfy the theoretical properties: all probabilities positive, rows sum to one, the diagonal is the largest entry of each row, and P(Default) strictly increases as the rating worsens. The TPM from the weighted adjustment is used as the TTC TPM in the following steps.
 
 <p align="center">
 <img width="790" height="690" alt="Final TPM - weighted adjustment" src="images/tpm_final_weighted.png" />
 </p>
 
-### 2. Forward-looking Model
+#### 1.2 Forward-looking Model
 The forward-looking model follows the same process as the cohort PD model: MEV transformation, univariate analysis, variable clustering, all possible combinations, multiple linear regression with the statistical tests, and back-testing. The full description is in [pd_cohort_model](https://github.com/naenumtou/pd_cohort_model). This section only covers what differs for the low-default portfolio.
 
-#### 2.1 Dependent Variable
+##### 1.2.1 Dependent Variable
 **Cycle Factor (CF):** The rated portfolio has too few defaults to build a default rate time series. The quarterly NPL ratio of foreign bank branches in Thailand (Segment `ForeignBanks`) is used as a proxy of the default rate, because its level (below 0.15% from 2013 to 2019) is consistent with a low-default portfolio. The NPL ratio is a stock measure rather than a flow of new defaults. The default rate is mapped to the standard normal scale and standardized over the modelling window from 2013Q1 to 2019Q4 (28 observations):
 
 ```math
@@ -150,7 +151,7 @@ The MEVs are standardized in the same way, so the regression has no intercept. T
 CF'_t = \sum_{k} \beta_k \, X'_{k,t} + \varepsilon_t, \qquad \widehat{DR}_t = \Phi\left(\widehat{CF'}_t \cdot s_{CF} + \overline{CF}\right)
 ```
 
-#### 2.2 Model Selection
+##### 1.2.2 Model Selection
 ```
 [Univariate analysis]
 Number of passed variables: 217
@@ -188,8 +189,8 @@ Candidate models: 2
 
 > Note: MODEL_160 is selected from the candidate models for illustration. No expert input in this model.
 
-### 3. Lifetime Model
-#### 3.1 Asset Correlation
+#### 1.3 Lifetime Model
+##### 1.3.1 Asset Correlation
 **Basel Correlation:** The asset correlation follows the Basel formula for corporate, sovereign and bank exposures, so each rating has its own $\rho_i$ from its TTC PD. Low-PD ratings move more with the economy and receive a correlation close to 24%.
 
 ```math
@@ -205,7 +206,7 @@ Candidate models: 2
 
 </div>
 
-#### 3.2 Conditional PiT Migration Matrix
+##### 1.3.2 Conditional PiT Migration Matrix
 **Vasicek Single-Factor Model:** For a starting rating $i$, the probability of ending in rating $j$ or worse is shifted by the forecast cycle factor $CF'_t$. The sign is positive because $CF'$ rises with the default rate:
 
 ```math
@@ -230,7 +231,7 @@ Year 2:  1.0871
 <img width="790" height="690" alt="PiT TPM - Year 1" src="images/pit_tpm_year1.png" />
 </p>
 
-#### 3.3 Lifetime PD Term Structure
+##### 1.3.3 Lifetime PD Term Structure
 **Matrix Multiplication with Mean Reversion:** The cumulative TPM over $h$ years is obtained by chaining the yearly TPMs. The PiT TPM is used within the forecast horizon, and the TTC TPM afterwards because the average of the PiT TPM over all cycle factors is the TTC TPM (Mean reversion). The Default column of $\mathbf{P}(h)$ gives the cumulative PD of each starting rating.
 
 ```math
@@ -256,6 +257,9 @@ Year 2:  1.0871
 </p>
 
 > Note: The TTC TPM comes from rated Thai issuers while the cycle factor comes from foreign bank branches in Thailand, so the approach assumes that both follow the same credit cycle.
+
+### 2. LGD Model
+> Note: The LGD model for low-default portfolios is under development.
 
 ## License
 MIT · Built for learning purposes
