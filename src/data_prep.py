@@ -1,3 +1,5 @@
+import pickle
+
 import numpy as np
 import pandas as pd
 
@@ -123,3 +125,76 @@ def save_matrix_parquet(
     frame = pd.DataFrame(matrix, index = ratings, columns = ratings)
     frame.index.name = "Rating"
     frame.reset_index().to_parquet(path, engine = "pyarrow", index = False)
+
+
+def load_npl_ratio(
+    path: str,
+    segment: str
+) -> pd.Series:
+
+    """
+    Load the NPL ratio of one segment as a month-end time series.
+
+    Description:
+        The source file is dated at the first day of the month, while the MEVs are dated at
+        month end. Dates are moved to month end so the two sources align. Periods without an
+        NPL ratio are dropped.
+
+    Args:
+        path (str)    : Path of the NPL ratio csv file.
+        segment (str) : Segment to keep, e.g. "ThaiBanks".
+
+    Returns:
+        pd.Series: NPL ratio in decimals indexed by month-end date.
+    """
+
+    npl = pd.read_csv(path)
+    npl = npl[npl["Segment"] == segment].dropna(subset = ["NPLRatio"])
+    index = pd.to_datetime(npl["Date"]) + pd.offsets.MonthEnd(0)
+    return pd.Series(npl["NPLRatio"].to_numpy(), index = pd.DatetimeIndex(index, name = "Date"), name = "npl_ratio")
+
+
+def load_mev_data(
+    path: str
+) -> pd.DataFrame:
+
+    """
+    Load the monthly macroeconomic variables.
+
+    Description:
+        Drops the calendar helper columns and indexes the data by month-end date.
+
+    Args:
+        path (str) : Path of the MEV csv file.
+
+    Returns:
+        pd.DataFrame: One column per MEV indexed by month-end date.
+    """
+
+    mev = pd.read_csv(path, encoding = "utf-8-sig")
+    mev = mev.drop(columns = ["Year", "Quarter", "Month"])
+    mev["Date"] = pd.to_datetime(mev["Date"])
+    return mev.set_index("Date")
+
+
+def save_pickle(
+    obj: object,
+    path: str
+) -> None:
+
+    """
+    Save any python object as a pickle file.
+
+    Description:
+        Used for model objects that are reused by other notebooks.
+
+    Args:
+        obj (object) : Object to save.
+        path (str)   : Output path ending with .pkl.
+
+    Returns:
+        None: The file is written to disk.
+    """
+
+    with open(path, "wb") as file:
+        pickle.dump(obj, file)

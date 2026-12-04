@@ -1,4 +1,5 @@
 import matplotlib.pyplot as plt
+import pandas as pd
 import numpy as np
 from matplotlib.colors import to_rgb
 
@@ -89,5 +90,202 @@ def plot_tpm_heatmap(
     fig.tight_layout()
 
     # Close so the figure is displayed once when returned to the notebook
+    plt.close(fig)
+    return fig
+
+
+def plot_dependent_variable(
+    dr: pd.Series,
+    cf_standardized: pd.Series,
+    figsize: tuple = (10, 5)
+) -> plt.Figure:
+
+    """
+    Plot the default rate against the standardized cycle factor.
+
+    Description:
+        Shows the default rate in percent on the right axis and the standardized CF used as the
+        dependent variable on the left axis.
+
+    Args:
+        dr (pd.Series)              : Default rate in decimals.
+        cf_standardized (pd.Series) : Standardized CF.
+        figsize (tuple)             : Figure size in inches (Default: (10, 5)).
+
+    Returns:
+        plt.Figure: Line chart.
+    """
+
+    fig, ax = plt.subplots(figsize = figsize)
+    ax.plot(cf_standardized.index, cf_standardized, color = "#1f77b4", linewidth = 2, label = "Standardized CF")
+    ax.set_ylabel("Standardized CF")
+
+    ax_right = ax.twinx()
+    ax_right.plot(dr.index, dr * 100, color = "#7f7f7f", linewidth = 2, linestyle = "--", label = "NPL ratio")
+    ax_right.yaxis.set_major_formatter(lambda value, _: f"{value:.2f}%")
+    ax_right.set_ylabel("NPL ratio")
+
+    lines, labels = ax.get_legend_handles_labels()
+    lines_right, labels_right = ax_right.get_legend_handles_labels()
+    ax.legend(lines + lines_right, labels + labels_right, loc = "upper right", frameon = False)
+    ax.set_title("Dependent variable", loc = "center", fontsize = 12)
+    ax.spines["top"].set_visible(False)
+    ax_right.spines["top"].set_visible(False)
+
+    fig.tight_layout()
+    plt.close(fig)
+    return fig
+
+
+def plot_univariate(
+    result: pd.DataFrame,
+    p_threshold: float = 0.05,
+    r2_threshold: float = 0.5,
+    figsize: tuple = (10, 6)
+) -> plt.Figure:
+
+    """
+    Plot the univariate analysis result.
+
+    Description:
+        Scatter of R-Square against -log10(p-value) for every MEV, coloured by the first
+        criterion it fails. Dashed lines mark the thresholds.
+
+    Args:
+        result (pd.DataFrame) : Output of single_regression.
+        p_threshold (float)   : p-value threshold (Default: 0.05).
+        r2_threshold (float)  : R-Square threshold (Default: 0.5).
+        figsize (tuple)       : Figure size in inches (Default: (10, 6)).
+
+    Returns:
+        plt.Figure: Scatter chart.
+    """
+
+    palette = {
+        "Not significant": "#bdbdbd",
+        "Low R-Square": "#f39c12",
+        "Wrong sign": "#e74c3c",
+        "Pass all 3": "#2ecc71"
+    }
+    neg_log_p = -np.log10(result["p_value"].clip(lower = 1e-300))
+
+    fig, ax = plt.subplots(figsize = figsize)
+    for category, color in palette.items():
+        mask = result["category"] == category
+        ax.scatter(
+            neg_log_p[mask],
+            result.loc[mask, "r2"],
+            s = 30 if category == "Pass all 3" else 16,
+            color = color,
+            alpha = 1.0 if category == "Pass all 3" else 0.6,
+            label = f"{category} ({mask.sum()})"
+        )
+
+    ax.axvline(-np.log10(p_threshold), color = "#7f7f7f", linewidth = 1, linestyle = "--")
+    ax.axhline(r2_threshold, color = "#7f7f7f", linewidth = 1, linestyle = "--")
+    ax.set_xlabel("-log10(p-value)")
+    ax.set_ylabel("R-Square")
+    ax.set_title("Univariate analysis", loc = "center", fontsize = 12)
+    ax.legend(loc = "lower right", frameon = False)
+    ax.spines[["top", "right"]].set_visible(False)
+
+    fig.tight_layout()
+    plt.close(fig)
+    return fig
+
+
+def plot_cluster_timeseries(
+    X: pd.DataFrame,
+    cluster: pd.DataFrame,
+    n_cols: int = 3
+) -> plt.Figure:
+
+    """
+    Plot the variables of each cluster as z-scores over time.
+
+    Description:
+        Every variable in a cluster is drawn in light gray and the selected variables are
+        highlighted in colour with a legend.
+
+    Args:
+        X (pd.DataFrame)       : Standardized MEVs.
+        cluster (pd.DataFrame) : Output "cluster" of multivariate_selection.
+        n_cols (int)           : Number of panels per row (Default: 3).
+
+    Returns:
+        plt.Figure: Small multiples, one panel per cluster.
+    """
+
+    clusters = sorted(cluster["Cluster"].unique())
+    n_rows = int(np.ceil(len(clusters) / n_cols))
+    fig, axs = plt.subplots(n_rows, n_cols, figsize = (6 * n_cols, 3.2 * n_rows), sharex = True, sharey = True)
+    axs = np.atleast_1d(axs).ravel()
+
+    for ax, number in zip(axs, clusters):
+        members = cluster.loc[cluster["Cluster"] == number, "Variable"].tolist()
+        selected = cluster.loc[(cluster["Cluster"] == number) & cluster["pass"], "Variable"].tolist()
+        ax.plot(X.index, X[members], color = "#bdbdbd", linewidth = 0.6)
+        for variable in selected:
+            ax.plot(X.index, X[variable], linewidth = 2, label = variable)
+        ax.set_title(f"Cluster {number}", loc = "center", fontsize = 11)
+        ax.legend(loc = "upper left", fontsize = 7, frameon = False)
+        ax.spines[["top", "right"]].set_visible(False)
+
+    # Hide unused panels
+    for ax in axs[len(clusters):]:
+        ax.set_visible(False)
+
+    fig.supylabel("Z-score")
+    fig.suptitle("Multivariate analysis (Variable clustering)", fontsize = 12)
+    fig.tight_layout()
+    plt.close(fig)
+    return fig
+
+
+def plot_backtest(
+    dr: pd.Series,
+    predicted_dr: pd.Series,
+    model_name: str,
+    adj_r2: float,
+    figsize: tuple = (10, 5)
+) -> plt.Figure:
+
+    """
+    Plot the actual default rate against the model prediction.
+
+    Description:
+        Shows the actual and the predicted default rate in percent with a band of the prediction
+        plus and minus 2 standard deviations of the predicted series.
+
+    Args:
+        dr (pd.Series)           : Actual default rate in decimals.
+        predicted_dr (pd.Series) : Predicted default rate in decimals.
+        model_name (str)         : Model name for the title.
+        adj_r2 (float)           : Adjusted R-Square shown in the legend.
+        figsize (tuple)          : Figure size in inches (Default: (10, 5)).
+
+    Returns:
+        plt.Figure: Line chart.
+    """
+
+    sd = predicted_dr.std()
+    fig, ax = plt.subplots(figsize = figsize)
+    ax.fill_between(
+        predicted_dr.index,
+        (predicted_dr - 2 * sd) * 100,
+        (predicted_dr + 2 * sd) * 100,
+        color = "#7f7f7f",
+        alpha = 0.15,
+        label = "Prediction +/- 2 S.D."
+    )
+    ax.plot(dr.index, dr * 100, color = "#1f77b4", linewidth = 2, label = "Actual")
+    ax.plot(predicted_dr.index, predicted_dr * 100, color = "#d62728", linewidth = 2, linestyle = "--", label = "Predicted")
+    ax.plot([], [], " ", label = f"Adj. R-Square: {adj_r2 * 100:.2f}%")
+    ax.yaxis.set_major_formatter(lambda value, _: f"{value:.2f}%")
+    ax.set_title(f"Back-testing: {model_name}", loc = "center", fontsize = 12)
+    ax.legend(loc = "upper right", frameon = False)
+    ax.spines[["top", "right"]].set_visible(False)
+
+    fig.tight_layout()
     plt.close(fig)
     return fig
