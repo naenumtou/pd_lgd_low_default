@@ -94,13 +94,13 @@ Rows are solved sequentially from AAA downwards under the constraint that the po
 
 | Rating | Observations | $M^{\ast}$ | Prior weight | Posterior PD |
 |:---:|:---:|:---:|:---:|:---:|
-| AAA | 13 | 22 | 62.86% | 0.0000% |
-| AA | 72 | $\to \infty$ | 100.00% | 0.0208% |
-| A | 265 | 146 | 35.52% | 0.2731% |
-| BBB | 260 | 76 | 22.62% | 2.4415% |
-| BB | 13 | 15 | 53.57% | 7.7070% |
-| B | 2 | 35 | 94.59% | 7.7384% |
-| CCC/C | 1 | $\to \infty$ | 100.00% | 32.0313% |
+| AAA | 13 | 22 | 62.86% | 0.00% |
+| AA | 72 | $\to \infty$ | 100.00% | 0.02% |
+| A | 265 | 146 | 35.52% | 0.27% |
+| BBB | 260 | 76 | 22.62% | 2.44% |
+| BB | 13 | 15 | 53.57% | 7.71% |
+| B | 2 | 35 | 94.59% | 7.74% |
+| CCC/C | 1 | $\to \infty$ | 100.00% | 32.03% |
 
 </div>
 
@@ -174,8 +174,8 @@ Candidate models: 2
 
 | Variable | Coefficient | HAC p-value | VIF |
 |:---:|:---:|:---:|:---:|
-| GDP_MA3M | -0.5544 | 0.0001 | 2.79 |
-| TOUR_MA12M_LAG12M | -0.3806 | 0.0030 | 2.79 |
+| GDP_MA3M | -0.5544 | 0.0001 | 2.7857 |
+| TOUR_MA12M_LAG12M | -0.3806 | 0.0030 | 2.7857 |
 
 | Adj. R-Square | Normality | Heteroscedasticity | Durbin-Watson | Stationary | Exceed rate | Breach rate |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -201,7 +201,7 @@ Candidate models: 2
 
 | Rating | AAA | AA | A | BBB | BB | B | CCC/C |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| PD TTC | 0.0113% | 0.0260% | 0.2730% | 2.4336% | 7.6533% | 7.7069% | 32.0249% |
+| PD TTC | 0.01% | 0.03% | 0.27% | 2.43% | 7.65% | 7.71% | 32.02% |
 | $\rho$ | 23.93% | 23.84% | 22.47% | 15.55% | 12.26% | 12.25% | 12.00% |
 
 </div>
