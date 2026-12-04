@@ -83,15 +83,15 @@ pd_lgd_low_default/
 #### 1.2 Empirical Bayes Prior Weight
 **Dirichlet-Multinomial Model:** Each row $i$ of the TPM is modelled as a multinomial distribution with a Dirichlet prior centred on the S&P row $\alpha_i$. The prior weight $M_i$ acts as a number of pseudo-observations drawn from S&P. It is chosen to maximise the marginal likelihood of the observed counts $n_{ij}$, with $N_i = \sum_j n_{ij}$:
 
-$$
+```math
 \ln L(M_i) = \sum_{j} \left[ \ln\Gamma(n_{ij} + M_i \alpha_{ij}) - \ln\Gamma(M_i \alpha_{ij}) \right] + \ln\Gamma(M_i) - \ln\Gamma(N_i + M_i)
-$$
+```
 
 Rows are solved sequentially from AAA downwards under the constraint that the posterior P(Default) of each grade is strictly greater than that of the better grade.
 
 <div align="center">
 
-| Rating | Observations | $M^*$ | Prior weight | Posterior PD |
+| Rating | Observations | $M^{\ast}$ | Prior weight | Posterior PD |
 |:---:|:---:|:---:|:---:|:---:|
 | AAA | 13 | 22 | 62.86% | 0.0000% |
 | AA | 72 | $\to \infty$ | 100.00% | 0.0208% |
@@ -103,29 +103,29 @@ Rows are solved sequentially from AAA downwards under the constraint that the po
 
 </div>
 
-> Note: When the local data agree with the prior, the marginal likelihood keeps rising with $M$ and the exact value of $M^*$ is not identified. It is reported as $M^* \to \infty$, meaning the posterior equals the prior.
+> Note: When the local data agree with the prior, the marginal likelihood keeps rising with $M$ and the exact value of $M^{\ast}$ is not identified. It is reported as $M^{\ast} \to \infty$, meaning the posterior equals the prior.
 
 #### 1.3 Posterior TPM
-**Posterior Mean:** The posterior mean of the Dirichlet is a weighted average of the S&P row and the observed proportions, with weight $M^*_i / (M^*_i + N_i)$ on the prior:
+**Posterior Mean:** The posterior mean of the Dirichlet is a weighted average of the S&P row and the observed proportions, with weight $M^{\ast}_i / (M^{\ast}_i + N_i)$ on the prior:
 
-$$
-\pi^*_{ij} = \frac{M^*_i \, \alpha_{ij} + n_{ij}}{M^*_i + N_i} = \frac{M^*_i}{M^*_i + N_i} \, \alpha_{ij} + \frac{N_i}{M^*_i + N_i} \, \frac{n_{ij}}{N_i}
-$$
+```math
+\pi^{\ast}_{ij} = \frac{M^{\ast}_i \, \alpha_{ij} + n_{ij}}{M^{\ast}_i + N_i} = \frac{M^{\ast}_i}{M^{\ast}_i + N_i} \, \alpha_{ij} + \frac{N_i}{M^{\ast}_i + N_i} \, \frac{n_{ij}}{N_i}
+```
 
 #### 1.4 Generator Matrix Adjustment
-**Embedding Problem:** A one-year TPM $P$ and its generator matrix $Q$ are linked by $Q = \ln(P)$ and $P = \exp(Q)$. $Q$ is an exact generator when $q_{ij} \ge 0$ for $i \ne j$ and $\sum_j q_{ij} = 0$. The posterior still contains zero cells, so its generator has negative off-diagonal entries and does not describe a valid Markov process. Two adjustments restore an exact generator, both starting from $q^*_{ij} = \max(q_{ij}, 0)$ for $i \ne j$.
+**Embedding Problem:** A one-year TPM $P$ and its generator matrix $Q$ are linked by $Q = \ln(P)$ and $P = \exp(Q)$. $Q$ is an exact generator when $q_{ij} \ge 0$ for $i \ne j$ and $\sum_j q_{ij} = 0$. The posterior still contains zero cells, so its generator has negative off-diagonal entries and does not describe a valid Markov process. Two adjustments restore an exact generator, both starting from $q^{\ast}_{ij} = \max(q_{ij}, 0)$ for $i \ne j$.
 
 **Weighted Adjustment** spreads the correction over all non-zero entries in proportion to their size:
 
-$$
-q^{WA}_{ij} = q^*_{ij} - |q^*_{ij}| \, \frac{\sum_s q^*_{is}}{\sum_s |q^*_{is}|}
-$$
+```math
+q^{WA}_{ij} = q^{\ast}_{ij} - \lvert q^{\ast}_{ij} \rvert \, \frac{\sum_s q^{\ast}_{is}}{\sum_s \lvert q^{\ast}_{is} \rvert}
+```
 
 **Diagonal Adjustment** puts the whole correction on the diagonal:
 
-$$
-q^{DA}_{ij} = q^*_{ij} \quad (i \ne j), \qquad q^{DA}_{ii} = -\sum_{s \ne i} q^*_{is}
-$$
+```math
+q^{DA}_{ij} = q^{\ast}_{ij} \quad (i \ne j), \qquad q^{DA}_{ii} = -\sum_{s \ne i} q^{\ast}_{is}
+```
 
 #### 1.5 Final TPM
 **Unbias TPM:** The final TPM is $P = \exp(Q)$ from the adjusted generator. Every entry of the non-default rows becomes positive, so multi-step paths such as AAA to Default within one year receive a small probability. Both final TPMs satisfy the theoretical properties: all probabilities positive, rows sum to one, the diagonal is the largest entry of each row, and P(Default) strictly increases as the rating worsens. The TPM from the weighted adjustment is used as the TTC TPM in the following steps.
@@ -140,15 +140,15 @@ The forward-looking model follows the same process as the cohort PD model: MEV t
 #### 2.1 Dependent Variable
 **Cycle Factor (CF):** The rated portfolio has too few defaults to build a default rate time series. The quarterly NPL ratio of foreign bank branches in Thailand (Segment `ForeignBanks`) is used as a proxy of the default rate, because its level (below 0.15% from 2013 to 2019) is consistent with a low-default portfolio. The NPL ratio is a stock measure rather than a flow of new defaults. The default rate is mapped to the standard normal scale and standardized over the modelling window from 2013Q1 to 2019Q4 (28 observations):
 
-$$
+```math
 CF_t = \Phi^{-1}(DR_t), \qquad CF'_t = \frac{CF_t - \overline{CF}}{s_{CF}}
-$$
+```
 
 The MEVs are standardized in the same way, so the regression has no intercept. The means and standard deviations come from the modelling window only and are reused for forecasting.
 
-$$
+```math
 CF'_t = \sum_{k} \beta_k \, X'_{k,t} + \varepsilon_t, \qquad \widehat{DR}_t = \Phi\left(\widehat{CF'}_t \cdot s_{CF} + \overline{CF}\right)
-$$
+```
 
 #### 2.2 Model Selection
 ```
@@ -192,9 +192,9 @@ Candidate models: 2
 #### 3.1 Asset Correlation
 **Basel Correlation:** The asset correlation follows the Basel formula for corporate, sovereign and bank exposures, so each rating has its own $\rho_i$ from its TTC PD. Low-PD ratings move more with the economy and receive a correlation close to 24%.
 
-$$
+```math
 \rho_i = 0.12\, w_i + 0.24\,(1 - w_i), \qquad w_i = \frac{1 - e^{-50\, PD_{TTC,i}}}{1 - e^{-50}}
-$$
+```
 
 <div align="center">
 
@@ -208,15 +208,15 @@ $$
 #### 3.2 Conditional PiT Migration Matrix
 **Vasicek Single-Factor Model:** For a starting rating $i$, the probability of ending in rating $j$ or worse is shifted by the forecast cycle factor $CF'_t$. The sign is positive because $CF'$ rises with the default rate:
 
-$$
+```math
 P^{PiT}_t(i, \ge j) = \Phi\left(\frac{\Phi^{-1}\big(P^{TTC}(i, \ge j)\big) + \sqrt{\rho_i}\, CF'_t}{\sqrt{1-\rho_i}}\right)
-$$
+```
 
 For the Default column this is the PiT PD:
 
-$$
+```math
 PD_{PiT,i} = \Phi\left(\frac{\Phi^{-1}(PD_{TTC,i}) + \sqrt{\rho_i}\, CF'_t}{\sqrt{1-\rho_i}}\right)
-$$
+```
 
 Shifting every threshold of the row keeps the row summing to one and moves downgrades in the same direction as defaults. The quarterly forecasts of $CF'$ are averaged per calendar year to match the one-year TPM.
 
@@ -233,9 +233,9 @@ Year 2:  1.0871
 #### 3.3 Lifetime PD Term Structure
 **Matrix Multiplication with Mean Reversion:** The cumulative TPM over $h$ years is obtained by chaining the yearly TPMs. The PiT TPM is used within the forecast horizon, and the TTC TPM afterwards because the average of the PiT TPM over all cycle factors is the TTC TPM (Mean reversion). The Default column of $\mathbf{P}(h)$ gives the cumulative PD of each starting rating.
 
-$$
+```math
 \mathbf{P}(h) = \prod_{t=1}^{h} \mathbf{P}_t, \qquad \mathbf{P}_t = \begin{cases} \mathbf{P}^{PiT}_t & t \le 2 \\ \mathbf{P}^{TTC} & t > 2 \end{cases}
-$$
+```
 
 <div align="center">
 
