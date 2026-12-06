@@ -3,6 +3,8 @@ import pandas as pd
 import numpy as np
 from matplotlib.colors import to_rgb
 
+from src.frye_jacobs_lgd import lgd_risk_index, conditional_lgd
+
 
 def _text_color(
     rgba: tuple
@@ -336,5 +338,65 @@ def plot_lifetime_pd(
     fig.supylabel("Cumulative PD")
     fig.suptitle("Lifetime PD term structure", fontsize = 12)
     fig.tight_layout(rect = (0.02, 0, 1, 1))  # Leave room for the shared y-axis label
+    plt.close(fig)
+    return fig
+
+
+def plot_lgd_function(
+    pd_ttc: float,
+    rho: float,
+    elgd: dict,
+    rating: str,
+    cdr_points: dict = None,
+    max_cdr: float = 0.3,
+    figsize: tuple = (10, 6)
+) -> plt.Figure:
+
+    """
+    Plot the LGD function of one rating for each seniority.
+
+    Description:
+        Draws cLGD against cDR for every seniority. Optional markers show the conditional
+        default rates of the forecast years and the TTC PD.
+
+    Args:
+        pd_ttc (float)     : TTC one-year default probability of the rating.
+        rho (float)        : Asset correlation of the rating.
+        elgd (dict)        : Seniority to expected LGD in decimals.
+        rating (str)       : Rating label for the title.
+        cdr_points (dict)  : Label to conditional default rate to mark on each curve (Default: None).
+        max_cdr (float)    : Upper end of the default-rate axis (Default: 0.3).
+        figsize (tuple)    : Figure size in inches (Default: (10, 6)).
+
+    Returns:
+        plt.Figure: Line chart.
+    """
+
+    palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
+    markers = ["o", "s", "D", "^"]
+    grid = np.linspace(1e-4, max_cdr, 300)
+
+    fig, ax = plt.subplots(figsize = figsize)
+    for color, (seniority, value) in zip(palette, elgd.items()):
+        k = lgd_risk_index(np.array([pd_ttc]), value, np.array([rho]))[0]
+        ax.plot(grid * 100, conditional_lgd(grid, k) * 100, color = color, linewidth = 2, label = f"{seniority} (ELGD {value * 100:.2f}%)")
+        if cdr_points:
+            for marker, (label, cdr) in zip(markers, cdr_points.items()):
+                ax.scatter(cdr * 100, conditional_lgd(np.array([cdr]), k)[0] * 100, color = color, marker = marker, s = 40, zorder = 3)
+
+    # Marker legend for the default-rate points
+    if cdr_points:
+        for marker, label in zip(markers, cdr_points):
+            ax.scatter([], [], color = "#7f7f7f", marker = marker, s = 40, label = label)
+
+    ax.xaxis.set_major_formatter(lambda value, _: f"{value:.0f}%")
+    ax.yaxis.set_major_formatter(lambda value, _: f"{value:.0f}%")
+    ax.set_xlabel("Conditionally expected default rate (cDR)")
+    ax.set_ylabel("Conditionally expected LGD (cLGD)")
+    ax.set_title(f"LGD function - {rating}", loc = "center", fontsize = 12)
+    ax.legend(loc = "lower right", frameon = False)
+    ax.spines[["top", "right"]].set_visible(False)
+
+    fig.tight_layout()
     plt.close(fig)
     return fig
