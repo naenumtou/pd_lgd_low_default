@@ -1,4 +1,4 @@
-# IFRS 9 PD Modeling Framework for Low-Default Portfolios via Bayesian Migration Matrix and Vasicek Calibration
+# IFRS 9 PD and LGD Modeling Framework for Low-Default Portfolios via Bayesian Migration Matrix, Vasicek Calibration and Frye-Jacobs LGD
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&style=for-the-badge)
 ![Pandas](https://img.shields.io/badge/pandas-Data%20Analysis-purple?logo=pandas&style=for-the-badge)
@@ -8,21 +8,22 @@
 ![Matplotlib](https://img.shields.io/badge/Matplotlib-Visualization-blueviolet?style=for-the-badge&logo=Plotly&logoColor=white)
 ![MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
-This repository implements a **migration matrix-based Probability of Default (PD)** model for **low-default portfolios** aligned with IFRS 9 Expected Credit Loss (ECL) requirements. Low-default portfolios, such as rated corporates, financial institutions and debt issuers, have too few internal defaults for the cohort method to produce stable estimates. The model combines scarce local rating transitions with a large external Transition Probability Matrix (TPM) by the **Bayesian method**, links it to macroeconomic variables through a **Cycle Factor (CF)** regression, and converts it into a **point-in-time (PiT) lifetime PD** term structure with the **Vasicek single-factor model**.
+This repository implements a **migration matrix-based Probability of Default (PD)** model and a **systematic Loss Given Default (LGD)** model for **low-default portfolios** aligned with IFRS 9 Expected Credit Loss (ECL) requirements. Low-default portfolios, such as rated corporates, financial institutions and debt issuers, have too few internal defaults for the cohort method to produce stable estimates. The model combines scarce local rating transitions with a large external Transition Probability Matrix (TPM) by the **Bayesian method**, links it to macroeconomic variables through a **Cycle Factor (CF)** regression, and converts it into a **point-in-time (PiT) lifetime PD** term structure with the **Vasicek single-factor model**. LGD is linked to the same credit cycle with the **Frye-Jacobs LGD function**.
 
 ## Overview
-This project implements a **Low-Default PD Model** designed to support IFRS 9 ECL calculation. Local rating data are sparse: most transitions concentrate in a few grades, many cells of the observed matrix are zero, and default rates of the sub-investment grades rest on a handful of issuers. The model uses the S&P Global TPM as prior information, lets the local data decide how much weight the prior receives, and adjusts the result into a proper Markov TPM. The resulting through-the-cycle (TTC) TPM is then shifted with a forward-looking cycle factor and chained over the lifetime horizon.
+This project implements a **Low-Default PD and LGD Model** designed to support IFRS 9 ECL calculation. Local rating data are sparse: most transitions concentrate in a few grades, many cells of the observed matrix are zero, and default rates of the sub-investment grades rest on a handful of issuers. The model uses the S&P Global TPM as prior information, lets the local data decide how much weight the prior receives, and adjusts the result into a proper Markov TPM. The resulting through-the-cycle (TTC) TPM is then shifted with a forward-looking cycle factor and chained over the lifetime horizon. LGD is derived from the PiT default rate and an expected LGD by seniority, so PD and LGD respond to the same economic conditions.
 
 The implementation emphasises:
 - Data-driven weighting between external and internal information, without expert overlay
 - Strict ordering of default probabilities across rating grades
 - A theoretically consistent Markov TPM with positive probabilities for every non-default transition
 - Rating-specific asset correlation and threshold-based PiT shift of the whole migration matrix
+- Forward-looking LGD without any parameter fitted to scarce LGD data
 - Vectorised numerical computation for transparency, validation and reproducibility
 
-The resulting PD term structures can be directly used in Stage 1 and Stage 2 ECL calculation. The project is intended to serve as a practical reference implementation for credit risk practitioners, model developers, and validators.
+The resulting PD and LGD term structures can be directly used in Stage 1 and Stage 2 ECL calculation. The project is intended to serve as a practical reference implementation for credit risk practitioners, model developers, and validators.
 
-> Credit: the Bayesian TPM method follows Anya Khanthavit (2011), "Determining the transition probability matrix of credit ratings of Thai debt instruments by the Bayesian method", Journal of Business Administration, Thammasat University.
+> Credit: the Bayesian TPM method follows Anya Khanthavit (2011), "Determining the transition probability matrix of credit ratings of Thai debt instruments by the Bayesian method", Journal of Business Administration, Thammasat University. The LGD function follows Jon Frye and Michael Jacobs (2012), "Credit loss and systematic loss given default", Journal of Credit Risk, and Jon Frye (2013), "Loss given default as a function of the default rate".
 
 ## Project Structure
 ```
@@ -33,7 +34,8 @@ pd_lgd_low_default/
 ├── notebooks/
 │   ├── 01_bayesian_tpm_unbias.ipynb
 │   ├── 02_cf_regression_model.ipynb
-│   └── 03_vasicek_lifetime_carlibration.ipynb
+│   ├── 03_vasicek_lifetime_carlibration.ipynb
+│   └── 04_frye_jacobs_lgd.ipynb
 ├── src/
 │   ├── __init__.py
 │   ├── data_prep.py
@@ -41,6 +43,7 @@ pd_lgd_low_default/
 │   ├── regression_model.py
 │   ├── stats_testing.py
 │   ├── vasicek_lifetime.py
+│   ├── frye_jacobs_lgd.py
 │   └── plot_function.py
 ├── data/
 │   ├── processed/
@@ -51,7 +54,8 @@ pd_lgd_low_default/
 │   │   ├── cf_standardized_params.parquet
 │   │   ├── cf_candidate_models.parquet
 │   │   ├── lifetime_pd_pit.parquet
-│   │   └── lifetime_pd_ttc.parquet
+│   │   ├── lifetime_pd_ttc.parquet
+│   │   └── lgd_term_structure.parquet
 │   └── raw/
 │       ├── sp_rating.csv                         #S&P Global TPM (%), used as the prior
 │       ├── tris_count.csv                        #TRIS rating transition counts, used as the sample
@@ -259,7 +263,73 @@ Year 2:  1.0871
 > Note: The TTC TPM comes from rated Thai issuers while the cycle factor comes from foreign bank branches in Thailand, so the approach assumes that both follow the same credit cycle.
 
 ### 2. LGD Model
-> Note: The LGD model for low-default portfolios is under development.
+#### 2.1 Expected LGD by Seniority
+**External Benchmark:** A low-default portfolio has too few defaults and recoveries to estimate LGD internally. The long-run expected LGD (ELGD) is taken from the S&P LossStats recovery study (April 2017), which reports the average discounted ultimate recovery of bonds by seniority. Discounted ultimate recovery is consistent with the workout LGD concept of IFRS 9.
+
+<div align="center">
+
+| Seniority | Recovery | ELGD |
+|:---:|:---:|:---:|
+| Senior secured | 64.00% | 36.00% |
+| Senior unsecured | 49.00% | 51.00% |
+| Subordinated | 32.00% | 68.00% |
+| Junior subordinated | 18.00% | 82.00% |
+
+</div>
+
+> Note: The benchmark comes mainly from North American defaults. Insolvency law and workout periods in Thailand differ, so it is used as an external benchmark rather than internal experience.
+
+#### 2.2 LGD Function
+**Frye-Jacobs LGD Function:** The default rate and the loss rate follow comonotonic Vasicek distributions with the same asset correlation. With expected loss $EL = PD \cdot ELGD$, the conditionally expected LGD (cLGD) is a function of the conditionally expected default rate (cDR):
+
+```math
+cLGD = \frac{\Phi\left[\Phi^{-1}(cDR) - k\right]}{cDR}, \qquad k = \frac{\Phi^{-1}(PD) - \Phi^{-1}(PD \cdot ELGD)}{\sqrt{1-\rho}}
+```
+
+The LGD risk index $k$ is fully determined by the TTC PD, the asset correlation $\rho$ of the PD model and ELGD, so no parameter is fitted to LGD data. A larger $k$ means a lower LGD for a given default rate.
+
+<div align="center">
+
+| Rating | Senior secured | Senior unsecured | Subordinated | Junior subordinated |
+|:---:|:---:|:---:|:---:|:---:|
+| AAA | 0.2893 | 0.1926 | 0.1112 | 0.0576 |
+| AA | 0.3042 | 0.2027 | 0.1172 | 0.0607 |
+| A | 0.3598 | 0.2408 | 0.1397 | 0.0725 |
+| BBB | 0.4398 | 0.2968 | 0.1735 | 0.0906 |
+| BB | 0.5223 | 0.3558 | 0.2099 | 0.1102 |
+| B | 0.5231 | 0.3563 | 0.2102 | 0.1104 |
+| CCC/C | 0.7802 | 0.5478 | 0.3334 | 0.1794 |
+
+</div>
+
+<p align="center">
+<img width="990" height="590" alt="LGD function - BBB" src="images/lgd_function_bbb.png" />
+</p>
+
+#### 2.3 LGD Term Structure
+**Conditional LGD with Mean Reversion:** The conditional default rate of year $t$ is the Default column of the PiT TPM of that year. Within the forecast horizon the LGD is cLGD at that default rate. After the horizon the LGD reverts to ELGD, the default-weighted average of cLGD over the cycle, consistent with the use of the TTC TPM for PD.
+
+```math
+LGD_{i,t} = \begin{cases} cLGD\big(cDR_{i,t}\big) & t \le 2 \\ ELGD & t > 2 \end{cases}
+```
+
+<div align="center">
+
+| Rating | Year 1 Secured | Year 2 Secured | Year 1 Unsecured | Year 2 Unsecured | Year 1 Subordinated | Year 2 Subordinated | Year 1 Junior sub. | Year 2 Junior sub. |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| AAA | 21.82% | 31.43% | 36.63% | 46.69% | 56.23% | 64.69% | 74.35% | 79.93% |
+| AA | 21.69% | 31.76% | 36.48% | 47.02% | 56.10% | 64.95% | 74.26% | 80.11% |
+| A | 21.77% | 33.35% | 36.55% | 48.59% | 56.14% | 66.21% | 74.28% | 80.91% |
+| BBB | 24.54% | 36.62% | 39.52% | 51.73% | 58.69% | 68.66% | 75.98% | 82.45% |
+| BB | 25.68% | 38.28% | 40.69% | 53.31% | 59.65% | 69.88% | 76.61% | 83.22% |
+| B | 25.68% | 38.29% | 40.69% | 53.32% | 59.65% | 69.89% | 76.61% | 83.23% |
+| CCC/C | 24.25% | 41.24% | 39.02% | 56.27% | 58.09% | 72.29% | 75.49% | 84.78% |
+
+</div>
+
+From year 3 the LGD equals ELGD of each seniority. Year 1 ($CF' < 0$) gives LGD below ELGD and year 2 ($CF' > 0$) gives LGD around or above ELGD, in the same direction as PD.
+
+> Note: At $cDR = PD_{TTC}$ the LGD function gives a value below ELGD, because defaults cluster in bad years where LGD is also high.
 
 ## License
 MIT · Built for learning purposes
