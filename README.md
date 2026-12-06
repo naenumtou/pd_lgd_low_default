@@ -1,4 +1,4 @@
-# IFRS 9 PD and LGD Modeling Framework for Low-Default Portfolios via Bayesian Migration Matrix, Vasicek Calibration and Frye-Jacobs LGD
+# IFRS 9 PD and LGD Models Framework for Low-Default Portfolios via Bayesian Migration Matrix and Frye-Jacobs LGD
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&style=for-the-badge)
 ![Pandas](https://img.shields.io/badge/pandas-Data%20Analysis-purple?logo=pandas&style=for-the-badge)
