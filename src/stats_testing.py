@@ -151,39 +151,38 @@ def out_sample_test(
     X: pd.DataFrame,
     y: pd.Series,
     mean_cf: float,
-    std_cf: float
+    std_cf: float,
+    test_size: int = 4
 ) -> float:
 
     """
     Out-of-sample back-testing with rolling windows (Breach rate).
 
     Description:
-        Half of the sample is split into a training window and a following testing window of
-        equal length, and the windows roll forward. In each window the same variables are
-        re-fitted on the training part and the band of the prediction plus and minus 2 standard
-        deviations of the predicted series is built on the testing part. The breach rate is the
-        number of actual observations outside the band divided by the number of observations
-        tested.
+        The training window is fixed at half of the sample and rolls forward by one period.
+        In each round the same variables are re-fitted on the training window and tested on
+        the next test_size periods (4 quarters = 1 year). The band of the prediction plus and
+        minus 2 standard deviations of the predicted series is built on the testing window.
+        The breach rate is the number of actual observations outside the band divided by
+        the number of observations tested over all rounds.
 
     Args:
         X (pd.DataFrame) : Design matrix with the intercept.
         y (pd.Series)    : Standardized CF.
         mean_cf (float)  : Mean of CF used for the standardization.
         std_cf (float)   : Standard deviation of CF used for the standardization.
+        test_size (int)  : Number of periods tested in each round (Default: 4).
 
     Returns:
         float: Breach rate.
     """
 
     size = len(X)
-    sample_size = int(size / 2)
-    train_size = int(sample_size / 2)
-    test_size = int(sample_size / 2)
-    steps = train_size + test_size
+    train_size = size // 2
 
     breach = 0
     tested = 0
-    for i in range(train_size, size, steps):
+    for i in range(train_size, size - test_size + 1):
         X_train, X_test = X.iloc[i - train_size:i], X.iloc[i:i + test_size]
         y_train, y_test = y.iloc[i - train_size:i], y.iloc[i:i + test_size]
 

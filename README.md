@@ -169,29 +169,31 @@ Combinations by size: {1: 42, 2: 684, 3: 5706}
 Total combinations: 6432
 
 Models passing the hard criteria: 240
-Candidate models: 2
+Candidate models: 4
 ```
 
-`MODEL_160` is selected. Both coefficients follow the expected sign, and the model passes the selection criteria with HAC (Newey-West) p-values because the Durbin-Watson statistic is below 1.
+The selection criteria are the same as the cohort PD model (including exceed rate and breach rate of at most 25%). With 28 quarterly observations, the out-of-sample back-testing uses a training window of 14 quarters that rolls forward by 1 quarter, and each round tests the next 4 quarters (11 rounds).
+
+`MODEL_523` is selected. Both coefficients follow the expected sign, and the model passes the selection criteria with both OLS and HAC (Newey-West) p-values.
 
 <div align="center">
 
 | Variable | Coefficient | HAC p-value | VIF |
 |:---:|:---:|:---:|:---:|
-| GDP_MA3M | -0.5544 | 0.0001 | 2.7857 |
-| TOUR_MA12M_LAG12M | -0.3806 | 0.0030 | 2.7857 |
+| FRES_MA9M_LAG6M | -0.7549 | 0.0000 | 3.6302 |
+| GDP_MA12M_LAG12M | -0.2367 | 0.0157 | 3.6302 |
 
 | Adj. R-Square | Normality | Heteroscedasticity | Durbin-Watson | Stationary | Exceed rate | Breach rate |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| 77.33% | 0.2728 | 0.4187 | 0.8924 | 0.0097 | 0.00% | 21.43% |
+| 92.45% | 0.1788 | 0.2674 | 1.0086 | 0.0047 | 0.00% | 22.73% |
 
 </div>
 
 <p align="center">
-<img width="1000" height="500" alt="Back-testing MODEL_160" src="images/cf_backtest.png" />
+<img width="1000" height="500" alt="Back-testing MODEL_523" src="images/cf_backtest.png" />
 </p>
 
-> Note: MODEL_160 is selected from the candidate models for illustration. No expert input in this model.
+> Note: MODEL_523 is selected from the candidate models for illustration. No expert input in this model.
 
 #### 1.3 Lifetime Model
 ##### 1.3.1 Asset Correlation
@@ -227,8 +229,8 @@ Shifting every threshold of the row keeps the row summing to one and moves downg
 
 ```
 Forecasting CF'
-Year 1: -1.2559
-Year 2:  1.0871
+Year 1: -1.7607
+Year 2: -2.3736
 ```
 
 <p align="center">
@@ -246,13 +248,13 @@ Year 2:  1.0871
 
 | Rating | Year 1 PiT | Year 1 TTC | Year 2 PiT | Year 2 TTC | Year 5 PiT | Year 5 TTC | Year 10 PiT | Year 10 TTC |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| AAA | 0.00% | 0.01% | 0.02% | 0.04% | 0.23% | 0.27% | 1.18% | 1.22% |
-| AA | 0.00% | 0.03% | 0.05% | 0.10% | 0.59% | 0.65% | 2.50% | 2.54% |
-| A | 0.01% | 0.27% | 0.50% | 0.64% | 2.08% | 2.19% | 5.86% | 5.94% |
-| BBB | 0.36% | 2.43% | 4.54% | 4.87% | 11.56% | 11.96% | 21.90% | 22.39% |
-| BB | 2.30% | 7.65% | 13.53% | 14.27% | 28.88% | 29.78% | 45.43% | 46.41% |
-| B | 2.33% | 7.71% | 16.27% | 16.59% | 40.33% | 40.24% | 63.70% | 63.76% |
-| CCC/C | 16.81% | 32.02% | 45.66% | 49.69% | 68.79% | 71.64% | 82.05% | 83.80% |
+| AAA | 0.00% | 0.01% | 0.00% | 0.04% | 0.10% | 0.27% | 0.76% | 1.22% |
+| AA | 0.00% | 0.03% | 0.00% | 0.10% | 0.23% | 0.65% | 1.59% | 2.54% |
+| A | 0.00% | 0.27% | 0.00% | 0.64% | 0.85% | 2.19% | 3.57% | 5.94% |
+| BBB | 0.19% | 2.43% | 0.25% | 4.87% | 5.12% | 11.96% | 13.13% | 22.39% |
+| BB | 1.45% | 7.65% | 2.06% | 14.27% | 15.04% | 29.78% | 30.09% | 46.41% |
+| B | 1.47% | 7.71% | 2.43% | 16.59% | 24.66% | 40.24% | 49.88% | 63.76% |
+| CCC/C | 12.55% | 32.02% | 17.23% | 49.69% | 45.23% | 71.64% | 65.74% | 83.80% |
 
 </div>
 
@@ -317,17 +319,17 @@ LGD_{i,t} = \begin{cases} cLGD\big(cDR_{i,t}\big) & t \le 2 \\ ELGD & t > 2 \end
 
 | Rating | Year 1 Secured | Year 2 Secured | Year 1 Unsecured | Year 2 Unsecured | Year 1 Subordinated | Year 2 Subordinated | Year 1 Junior sub. | Year 2 Junior sub. |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| AAA | 21.82% | 31.43% | 36.63% | 46.69% | 56.23% | 64.69% | 74.35% | 79.93% |
-| AA | 21.69% | 31.76% | 36.48% | 47.02% | 56.10% | 64.95% | 74.26% | 80.11% |
-| A | 21.77% | 33.35% | 36.55% | 48.59% | 56.14% | 66.21% | 74.28% | 80.91% |
-| BBB | 24.54% | 36.62% | 39.52% | 51.73% | 58.69% | 68.66% | 75.98% | 82.45% |
-| BB | 25.68% | 38.28% | 40.69% | 53.31% | 59.65% | 69.88% | 76.61% | 83.22% |
-| B | 25.68% | 38.29% | 40.69% | 53.32% | 59.65% | 69.89% | 76.61% | 83.23% |
-| CCC/C | 24.25% | 41.24% | 39.02% | 56.27% | 58.09% | 72.29% | 75.49% | 84.78% |
+| AAA | 20.16% | 18.30% | 34.74% | 32.58% | 54.54% | 52.55% | 73.18% | 71.79% |
+| AA | 19.96% | 18.04% | 34.52% | 32.27% | 54.33% | 52.26% | 73.04% | 71.58% |
+| A | 19.83% | 17.69% | 34.34% | 31.82% | 54.15% | 51.80% | 72.90% | 71.24% |
+| BBB | 22.46% | 20.15% | 37.24% | 34.62% | 56.68% | 54.32% | 74.62% | 72.98% |
+| BB | 23.49% | 21.06% | 38.31% | 35.57% | 57.57% | 55.11% | 75.20% | 73.50% |
+| B | 23.49% | 21.06% | 38.30% | 35.56% | 57.57% | 55.11% | 75.19% | 73.49% |
+| CCC/C | 21.45% | 18.43% | 35.83% | 32.24% | 55.19% | 51.78% | 73.46% | 71.00% |
 
 </div>
 
-From year 3 the LGD equals ELGD of each seniority. Year 1 ($CF' < 0$) gives LGD below ELGD and year 2 ($CF' > 0$) gives LGD around or above ELGD, in the same direction as PD.
+From year 3 the LGD equals ELGD of each seniority. Both forecast years have $CF' < 0$, so the LGD is below ELGD in year 1 and year 2, in the same direction as PD.
 
 > Note: At $cDR = PD_{TTC}$ the LGD function gives a value below ELGD, because defaults cluster in bad years where LGD is also high.
 
