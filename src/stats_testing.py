@@ -6,6 +6,7 @@ import statsmodels.api as sm
 from scipy.stats import norm
 from statsmodels.stats.diagnostic import normal_ad
 from statsmodels.stats.outliers_influence import variance_inflation_factor
+from statsmodels.tsa.adfvalues import mackinnonp
 from statsmodels.tsa.stattools import adfuller
 
 
@@ -61,29 +62,35 @@ def ad_test(
     return float(p_value)
 
 
-def adf_test(
-    residual: pd.Series
+def coint_test(
+    residual: pd.Series,
+    n_vars: int
 ) -> float:
 
     """
-    Augmented Dickey-Fuller test for residual stationarity.
+    Engle-Granger cointegration test for residual stationarity.
 
     Description:
-        Follows the Engle-Granger cointegration idea: the MEVs may be non-stationary on their
-        own, but the regression is acceptable when its residuals are stationary, meaning the
-        variables are cointegrated. The test uses no constant and no trend because the residuals
-        have zero mean, and the lag length is chosen by AIC. A p-value at or below the threshold
-        means the residuals are stationary.
+        The MEVs may be non-stationary on their own, but the regression is acceptable when its
+        residuals are stationary, meaning the variables are cointegrated. The ADF statistic is
+        computed on the residuals of the OLS fit with intercept, using no constant and no trend
+        and the lag length chosen by AIC. The residuals come from an OLS fit that minimises their
+        variance, so the standard Dickey-Fuller p-value overstates stationarity. The p-value is
+        taken from the MacKinnon (2010) cointegration response surface with N = n_vars + 1
+        variables, which is equivalent to statsmodels coint(y, X, trend = "c"). A p-value at or
+        below the threshold means the residuals are stationary.
 
     Args:
-        residual (pd.Series) : Model residuals.
+        residual (pd.Series) : Model residuals (OLS with intercept).
+        n_vars (int)         : Number of MEVs in the model (Excluding intercept).
 
     Returns:
         float: p-value of the test.
     """
 
-    result = adfuller(residual, maxlag = None, regression = "n", autolag = "AIC", result_object = False)
-    return float(result[1])
+    adf_stat = adfuller(residual, maxlag = None, regression = "n", autolag = "AIC", result_object = False)[0]
+    p_value = mackinnonp(adf_stat, regression = "c", N = n_vars + 1)
+    return float(p_value)
 
 
 def cf_to_probability(

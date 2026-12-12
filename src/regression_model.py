@@ -7,7 +7,7 @@ from statsmodels.stats.diagnostic import spec_white
 from statsmodels.stats.stattools import durbin_watson
 from varclushi_opt import VarClusHi_Opt
 
-from src.stats_testing import vif_test, ad_test, adf_test, back_testing, out_sample_test
+from src.stats_testing import vif_test, ad_test, coint_test, back_testing, out_sample_test
 
 
 def _expand_config(
@@ -439,7 +439,7 @@ def run_fwl_model(
         return rejected
     if ad_test(model.resid) <= threshold["normality"]:
         return rejected
-    if adf_test(model.resid) > threshold["stationary"]:
+    if coint_test(model.resid, len(combination)) > threshold["stationary"]:
         return rejected
     vif = np.array(vif_test(model.model.exog))
     if np.any(vif >= threshold["vif"]):
@@ -471,7 +471,7 @@ def run_fwl_model(
         "normality": ad_test(model.resid),
         "heteroscedasticity": spec_white(model.resid, model.model.exog)[1],
         "autocorrelation": durbin_watson(model.resid),
-        "stationary": adf_test(model.resid),
+        "stationary": coint_test(model.resid, len(combination)),
         "exceed_rate": back_testing(X_comb, y, model, mean_cf, std_cf),
         "breach_rate": out_sample_test(X_comb, y, mean_cf, std_cf)
     })
