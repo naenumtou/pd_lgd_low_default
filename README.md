@@ -10,6 +10,10 @@
 
 This repository implements a **migration matrix-based Probability of Default (PD)** model and a **systematic Loss Given Default (LGD)** model for **low-default portfolios** aligned with IFRS 9 Expected Credit Loss (ECL) requirements. Low-default portfolios, such as rated corporates, financial institutions and debt issuers, have too few internal defaults for the cohort method to produce stable estimates. The model combines scarce local rating transitions with a large external Transition Probability Matrix (TPM) by the **Bayesian method**, links it to macroeconomic variables through a **Cycle Factor (CF)** regression, and converts it into a **point-in-time (PiT) lifetime PD** term structure with the **Vasicek single-factor model**. LGD is linked to the same credit cycle with the **Frye-Jacobs LGD function**.
 
+<p align="center">
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/overview.png" />
+</p>
+
 ## Overview
 This project implements a **Low-Default PD and LGD Model** designed to support IFRS 9 ECL calculation. Local rating data are sparse: most transitions concentrate in a few grades, many cells of the observed matrix are zero, and default rates of the sub-investment grades rest on a handful of issuers. The model uses the S&P Global TPM as prior information, lets the local data decide how much weight the prior receives, and adjusts the result into a proper Markov TPM. The resulting through-the-cycle (TTC) TPM is then shifted with a forward-looking cycle factor and chained over the lifetime horizon. LGD is derived from the PiT default rate and an expected LGD by seniority, so PD and LGD respond to the same economic conditions.
 
@@ -68,6 +72,11 @@ pd_lgd_low_default/
 
 ## Project Details
 ### 1. PD Model
+
+<p align="center">
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/pd_overview.png" />
+</p>
+
 #### 1.1 Unbias Model
 ##### 1.1.1 Input Data
 **Prior and Sample:** The S&P Global one-year TPM is used as the prior. The sample is the TRIS rating transition counts of 626 observations across 8 states (AAA, AA, A, BBB, BB, B, CCC/C and Default). The sample is concentrated in A and BBB, while BB, B and CCC/C have only 13, 2 and 1 observations, so the cohort method alone would produce unstable and non-monotonic default rates.
@@ -265,6 +274,11 @@ Year 2:  0.1367
 > Note: The TTC TPM comes from rated Thai issuers while the cycle factor comes from foreign bank branches in Thailand, so the approach assumes that both follow the same credit cycle.
 
 ### 2. LGD Model
+
+<p align="center">
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/lgd_overview.png" />
+</p>
+
 #### 2.1 Expected LGD by Seniority
 **External Benchmark:** A low-default portfolio has too few defaults and recoveries to estimate LGD internally. The long-run expected LGD (ELGD) is taken from the S&P LossStats recovery study (April 2017), which reports the average discounted ultimate recovery of bonds by seniority. Discounted ultimate recovery is consistent with the workout LGD concept of IFRS 9.
 
