@@ -11,7 +11,7 @@
 This repository implements a **migration matrix-based Probability of Default (PD)** model and a **systematic Loss Given Default (LGD)** model for **low-default portfolios** aligned with IFRS 9 Expected Credit Loss (ECL) requirements. Low-default portfolios, such as rated corporates, financial institutions and debt issuers, have too few internal defaults for the cohort method to produce stable estimates. The model combines scarce local rating transitions with a large external Transition Probability Matrix (TPM) by the **Bayesian method**, links it to macroeconomic variables through a **Cycle Factor (CF)** regression, and converts it into a **point-in-time (PiT) lifetime PD** term structure with the **Vasicek single-factor model**. LGD is linked to the same credit cycle with the **Frye-Jacobs LGD function**.
 
 <p align="center">
-<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/overview.png" />
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/overview.jpg" />
 </p>
 
 ## Overview
@@ -74,7 +74,7 @@ pd_lgd_low_default/
 ### 1. PD Model
 
 <p align="center">
-<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/pd_overview.png" />
+<img width="1536" height="1024" alt="การพัฒนาแบบจำลอง IFRS 9 PD and Model for low default ตั้งแต่ต้นจนจบ" src="images/pd_overview.jpg" />
 </p>
 
 #### 1.1 Unbias Model
@@ -145,7 +145,7 @@ q^{DA}_{ij} = q^{\ast}_{ij} \quad (i \ne j), \qquad q^{DA}_{ii} = -\sum_{s \ne i
 **Unbias TPM:** The final TPM is $P = \exp(Q)$ from the adjusted generator. Every entry of the non-default rows becomes positive, so multi-step paths such as AAA to Default within one year receive a small probability. Both final TPMs satisfy the theoretical properties: all probabilities positive, rows sum to one, the diagonal is the largest entry of each row, and P(Default) strictly increases as the rating worsens. The TPM from the weighted adjustment is used as the TTC TPM in the following steps.
 
 <p align="center">
-<img width="790" height="690" alt="Final TPM - weighted adjustment" src="images/tpm_final_weighted.png" />
+<img width="790" height="690" alt="Final TPM - weighted adjustment" src="images/tpm_final_weighted.jpg" />
 </p>
 
 #### 1.2 Forward-looking Model
